@@ -1,0 +1,152 @@
+from apscheduler.schedulers.background import BackgroundScheduler
+from apscheduler.triggers.cron import CronTrigger
+from uuid import uuid4
+import subprocess
+import json
+import os
+
+# =========================
+# CONSTANTS
+# =========================
+
+BASE_DIR = "/humanitz-panel/backend"
+SCHEDULES_FILE = f"{BASE_DIR}/schedules_store.json"
+SERVICE_NAME = "tssgameserver"
+
+RCON_CONFIG = {
+    "host": "127.0.0.1",
+    "port": "9062",
+    "password": "Human5000#",
+}
+
+# =========================
+# SCHEDULER
+# =========================
+
+scheduler = BackgroundScheduler()
+scheduler.start()
+
+# =========================
+# STORAGE
+# =========================
+
+def load_schedules():
+    if not os.path.exists(SCHEDULES_FILE):
+        return []
+    with open(SCHEDULES_FILE, "r") as f:
+        return json.load(f)
+
+def save_schedules(data):
+    with open(SCHEDULES_FILE, "w") as f:
+        json.dump(data, f, indent=2)
+
+# =========================
+# JOBS
+# =========================
+
+def restart_job():
+    subprocess.run(["systemctl", "restart", SERVICE_NAME])
+
+def message_job(message: str):
+    subprocess.run([
+        "mcrcon",
+        "-H", RCON_CONFIG["host"],
+        "-P", RCON_CONFIG["port"],
+        "-p", RCON_CONFIG["password"],
+        f"admin {message}"
+    ])
+
+# =========================
+# CORE API (USADA PELOS ROUTES)
+# =========================
+
+def add_restart_schedule(cron: str, user: str):
+    job_id = str(uuid4())
+
+    scheduler.add_job(
+        restart_job,
+        CronTrigger.from_crontab(cron),
+        id=job_id
+    )
+
+    schedules = load_schedules()
+    schedules.append({
+        "id": job_id,
+        "user": user,
+        "type": "restart",
+        "cron": cron,
+        "message": None
+    })
+
+    save_schedules(schedules)
+    return job_id
+
+
+def add_message_schedule(cron: str, message: str, user: str):
+    job_id = str(uuid4())
+
+    scheduler.add_job(
+        message_job,
+        CronTrigger.from_crontab(cron),
+        id=job_id,
+        args=[message]
+    )
+
+    schedules = load_schedules()
+    schedules.append({
+        "id": job_id,
+        "user": user,
+        "type": "message",
+        "cron": cron,
+        "message": message
+    })
+
+    save_schedules(schedules)
+    return job_id
+
+
+def delete_schedule(job_id: str, user: str):
+    schedules = load_schedules()
+    schedules = [
+        s for s in schedules
+        if not (s["id"] == job_id and s["user"] == user)
+    ]
+
+    try:
+        scheduler.remove_job(job_id)
+    except Exception:
+        pass
+
+    save_schedules(schedules)
+
+
+def list_user_schedules(user: str):
+    return [s for s in load_schedules() if s["user"] == user]
+
+# =========================
+# RESTORE ON STARTUP
+# =========================
+
+def restore_schedules():
+    for s in load_schedules():
+        try:
+            if s["type"] == "restart":
+                scheduler.add_job(
+                    restart_job,
+                    CronTrigger.from_crontab(s["cron"]),
+                    id=s["id"]
+                )
+
+            elif s["type"] == "message":
+                scheduler.add_job(
+                    message_job,
+                    CronTrigger.from_crontab(s["cron"]),
+                    id=s["id"],
+                    args=[s["message"]]
+                )
+
+        except Exception as e:
+            print("Erro restaurando schedule:", e)
+
+restore_schedules()
+

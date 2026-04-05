@@ -1,0 +1,23 @@
+from fastapi import FastAPI
+from routes.auth import router as auth_router
+from routes.config_files import router as config_files_router
+from routes.console import router as console_router
+from routes.schedules import router as schedules_router
+from routes.status import router as status_router
+from routes.metrics import router as metrics_router
+
+
+app = FastAPI(title="Humanitz Panel API")
+
+app.include_router(auth_router)
+app.include_router(config_files_router)
+app.include_router(console_router)
+app.include_router(schedules_router)
+app.include_router(status_router)
+app.include_router(metrics_router)
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok"}
+

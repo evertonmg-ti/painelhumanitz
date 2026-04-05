@@ -1,0 +1,110 @@
+import { API } from "../api.js"
+
+let currentFile = null 
+
+export async function renderLogs(container) {
+  container.innerHTML = `
+    <h3 class="mb-4">📜 Logs do Servidor</h3>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Arquivos de Log</span>
+        <button id="btnReloadLogs" class="btn btn-sm btn-outline-light">
+          🔄 Recarregar
+        </button>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Arquivo</th>
+              <th>Tamanho</th>
+              <th style="width:120px"></th>
+            </tr>
+          </thead>
+          <tbody id="logsTable">
+            <tr>
+              <td colspan="3" class="text-center text-muted p-3">
+                Carregando...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `
+
+  document.getElementById("btnReloadLogs").onclick = loadLogs
+  await loadLogs()
+}
+
+async function loadLogs() {
+  const tbody = document.getElementById("logsTable")
+
+  try {
+    const logs = await API.listLogs()
+
+    if (!logs.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="3" class="text-center text-muted p-3">
+            Nenhum log encontrado
+          </td>
+        </tr>
+      `
+      return
+    }
+
+    tbody.innerHTML = ""
+
+    logs.forEach(log => {
+      const tr = document.createElement("tr")
+
+      tr.innerHTML = `
+        <td>${log.name}</td>
+        <td>${formatSize(log.size)}</td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-outline-light">
+            ⬇ Download
+          </button>
+        </td>
+      `
+
+      tr.querySelector("button").onclick = () => downloadLog(log.name)
+      tbody.appendChild(tr)
+    })
+
+  } catch {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="3" class="text-danger text-center p-3">
+          Erro ao carregar logs
+        </td>
+      </tr>
+    `
+  }
+}
+
+function downloadLog(filename) {
+  fetch(`/api/logs/download/${filename}`, {
+    headers: {
+      "Authorization": "Bearer " + localStorage.getItem("token")
+    }
+  })
+    .then(res => res.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = filename
+      a.click()
+      URL.revokeObjectURL(url)
+    })
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + " B"
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB"
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB"
+}

@@ -1,0 +1,89 @@
+from fastapi import APIRouter, Depends, BackgroundTasks, HTTPException
+from fastapi.responses import FileResponse
+from auth_core import get_user
+import os
+import subprocess
+import time
+from datetime import datetime
+
+router = APIRouter(prefix="/api/backup", tags=["Backup"])
+
+SOURCE_DIR = "/humanitz/LinuxGSM-master/serverfiles/TSSGame"
+BACKUP_DIR = "/humanitz/LinuxGSM-master/backup"
+
+os.makedirs(BACKUP_DIR, exist_ok=True)
+
+# =========================
+# BACKGROUND WORKER
+# =========================
+def create_backup_job(filename: str):
+    target = os.path.join(BACKUP_DIR, filename)
+    subprocess.run([
+        "tar", "-czf", target, "-C", SOURCE_DIR, "."
+    ], check=True)
+
+# =========================
+# CREATE BACKUP
+# =========================
+@router.post("")
+def create_backup(user=Depends(get_user)):
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+
+    timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M")
+    filename = f"backup_{timestamp}.tar.gz"
+    path = os.path.join(BACKUP_DIR, filename)
+
+    result = subprocess.run(
+        ["tar", "-czf", path, "-C", SOURCE_DIR, "."],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE
+    )
+
+    if result.returncode != 0:
+        raise HTTPException(
+            status_code=500,
+            detail=result.stderr.decode() or "Erro ao gerar backup"
+        )
+
+    return {"file": filename}
+# =========================
+# LIST BACKUPS
+# =========================
+@router.get("")
+def list_backups(user: str = Depends(get_user)):
+    files = sorted(os.listdir(BACKUP_DIR), reverse=True)
+    return files
+
+# =========================
+# DOWNLOAD
+# =========================
+@router.get("/download/{filename}")
+def download_backup(filename: str, user=Depends(get_user)):
+    path = os.path.join(BACKUP_DIR, filename)
+
+    if not os.path.exists(path):
+        raise HTTPException(404, "Backup não encontrado")
+
+    return FileResponse(
+        path,
+        media_type="application/gzip",
+        filename=filename
+    )
+
+
+# =========================
+# RESTORE
+# =========================
+@router.post("/restore/{filename}")
+def restore_backup(filename: str, user: str = Depends(get_user)):
+    path = os.path.join(BACKUP_DIR, filename)
+
+    if not os.path.exists(path):
+        raise HTTPException(404, "Backup não encontrado")
+
+    subprocess.run([
+        "tar", "-xzf", path, "-C", SOURCE_DIR
+    ], check=True)
+
+    return {"status": "restored"}
+

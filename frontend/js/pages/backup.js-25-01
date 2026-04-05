@@ -1,0 +1,162 @@
+import { API } from "../api.js"
+
+export async function renderBackup(container) {
+  container.innerHTML = `
+    <h3 class="mb-4">💾 Backup</h3>
+
+    <!-- CREATE BACKUP -->
+    <div class="card p-3 mb-4">
+      <p class="text-muted mb-2">
+        Backup completo do diretório:<br>
+        <code>/humanitz/LinuxGSM-master/serverfiles/TSSGame</code>
+      </p>
+
+      <button id="btnCreateBackup" class="btn btn-primary">
+        💾 Gerar Backup
+      </button>
+
+      <div id="backupStatus" class="small mt-2 text-muted"></div>
+    </div>
+
+    <!-- LIST -->
+    <div class="card">
+      <div class="card-header">Backups Disponíveis</div>
+
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Arquivo</th>
+              <th style="width:240px"></th>
+            </tr>
+          </thead>
+          <tbody id="backupTable">
+            <tr>
+              <td colspan="2" class="text-center text-muted p-3">
+                Carregando...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `
+
+  const btnCreate = document.getElementById("btnCreateBackup")
+  const statusEl = document.getElementById("backupStatus")
+
+  btnCreate.onclick = async () => {
+  if (!confirm("Deseja criar um backup agora?")) return
+
+  btnCreate.disabled = true
+  statusEl.textContent = "⏳ Gerando backup, isso pode levar alguns minutos..."
+
+  try {
+    await API.createBackup()
+
+    statusEl.textContent = "✅ Backup concluído com sucesso"
+    await loadBackups()
+
+  } catch (e) {
+    statusEl.textContent = "❌ Erro ao gerar backup"
+  } finally {
+    btnCreate.disabled = false
+  }
+}
+
+  await loadBackups()
+}
+
+async function loadBackups() {
+  const tbody = document.getElementById("backupTable")
+
+  try {
+    const files = await API.listBackups()
+
+    if (!files.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="2" class="text-center text-muted p-3">
+            Nenhum backup encontrado
+          </td>
+        </tr>
+      `
+      return
+    }
+
+    tbody.innerHTML = ""
+
+    files.forEach(f => {
+      const tr = document.createElement("tr")
+
+      tr.innerHTML = `
+        <td>${f}</td>
+        <td class="text-end">
+          <div class="d-flex gap-2 justify-content-end">
+            <button class="btn btn-sm btn-outline-light btn-download">
+              ⬇ Download
+            </button>
+
+            <button class="btn btn-sm btn-warning btn-restore">
+              ♻ Restore
+            </button>
+          </div>
+        </td>
+      `
+
+      // DOWNLOAD (fetch + blob com token)
+      tr.querySelector(".btn-download").onclick = async () => {
+        try {
+          const res = await fetch(`/api/backup/download/${f}`, {
+            headers: {
+              "Authorization": "Bearer " + localStorage.getItem("token")
+            }
+          })
+
+          if (!res.ok) {
+            throw new Error("Falha no download")
+          }
+
+          const blob = await res.blob()
+          const url = window.URL.createObjectURL(blob)
+
+          const a = document.createElement("a")
+          a.href = url
+          a.download = f
+          document.body.appendChild(a)
+          a.click()
+
+          a.remove()
+          window.URL.revokeObjectURL(url)
+
+        } catch (e) {
+          alert("Erro ao baixar o backup")
+        }
+      }
+
+      // RESTORE
+      tr.querySelector(".btn-restore").onclick = async () => {
+        if (!confirm("Restaurar este backup?\nIsso irá sobrescrever os arquivos atuais.")) return
+
+        try {
+          await API.restoreBackup(f)
+          alert("Restore concluído com sucesso")
+        } catch (e) {
+          alert("Erro ao restaurar backup")
+        }
+      }
+
+      tbody.appendChild(tr)
+    })
+
+  } catch (e) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="2" class="text-danger text-center p-3">
+          Erro ao carregar backups
+        </td>
+      </tr>
+    `
+  }
+}
+

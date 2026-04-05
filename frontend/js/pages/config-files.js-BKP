@@ -1,0 +1,55 @@
+import { API } from "../api.js"
+
+export function renderConfigFiles(container) {
+  container.innerHTML = `
+    <h3>📄 Config Files</h3>
+
+    <div class="row">
+      <div class="col-4">
+        <ul class="list-group" id="fileList"></ul>
+      </div>
+
+      <div class="col-8 d-none" id="editor">
+        <h5 id="fileName"></h5>
+        <textarea id="fileContent" class="form-control" rows="20"></textarea>
+        <button class="btn btn-success mt-2" id="btnSave">💾 Salvar</button>
+      </div>
+    </div>
+  `
+
+  loadFiles()
+}
+
+async function loadFiles() {
+  const list = document.getElementById("fileList")
+  list.innerHTML = ""
+
+  const files = await API.listConfigFiles()
+
+  files.forEach(f => {
+    const li = document.createElement("li")
+    li.className = "list-group-item"
+    li.textContent = f.file
+    li.onclick = () => openFile(f.file)
+    list.appendChild(li)
+  })
+}
+
+async function openFile(filename) {
+  const editor = document.getElementById("editor")
+  const name = document.getElementById("fileName")
+  const content = document.getElementById("fileContent")
+  const btnSave = document.getElementById("btnSave")
+
+  const res = await API.readConfigFile(filename)
+
+  name.textContent = filename
+  content.value = res.content
+  editor.classList.remove("d-none")
+
+  btnSave.onclick = async () => {
+    await API.saveConfigFile(filename, content.value)
+    alert("Arquivo salvo com sucesso")
+  }
+}
+

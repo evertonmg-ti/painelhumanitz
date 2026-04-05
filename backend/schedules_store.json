@@ -1,0 +1,72 @@
+[
+  {
+    "id": "6d6f1171-ed7d-4c05-bbd4-fac24aef58bf",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "30 11 * * *",
+    "message": null
+  },
+  {
+    "id": "0d385663-1be3-48dc-8c5b-dfc9e1b323cc",
+    "user": "assinante1",
+    "type": "message",
+    "cron": "31 11 * * *",
+    "message": "server reiniciado"
+  },
+  {
+    "id": "d3ea6d81-e14f-4582-98d0-1420a7e73b2c",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "0 */6 * * *",
+    "message": null
+  },
+  {
+    "id": "39d817bd-a5a3-408d-80b1-159515d46eef",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "0 */6 * * *",
+    "message": null
+  },
+  {
+    "id": "030bb838-702e-422c-a06a-59fc1af8f569",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "0 */6 * * *",
+    "message": null
+  },
+  {
+    "id": "bfcdaf67-e349-42e5-a168-1b060b4af639",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "0 */6 * * *",
+    "message": null
+  },
+  {
+    "id": "0bc0241e-c71e-4a8a-9fbf-57403c043a50",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "0 */6 * * *",
+    "message": null
+  },
+  {
+    "id": "f3fbcb61-157d-4098-9586-61f47b91d1f9",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "0 */6 * * *",
+    "message": null
+  },
+  {
+    "id": "551d55ca-720c-48ac-b0d2-859f27bf2f36",
+    "user": "assinante1",
+    "type": "message",
+    "cron": "0 */6 * * *",
+    "message": "teste"
+  },
+  {
+    "id": "319ff00e-e458-43be-9795-51586f8827be",
+    "user": "assinante1",
+    "type": "restart",
+    "cron": "*/2 * * * *",
+    "message": null
+  }
+]

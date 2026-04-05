@@ -1,0 +1,88 @@
+import { renderHome } from "./pages/home.js"
+import { renderVPS } from "./pages/vps.js"
+import { renderConsole } from "./pages/console.js"
+import { renderConfigFiles } from "./pages/config-files.js"
+import { renderSchedules } from "./pages/schedules.js"
+
+// 🔐 Verifica autenticação
+if (!localStorage.getItem("token")) {
+  window.location.href = "/login.html"
+}
+
+// Logout
+document.getElementById("btnLogout").onclick = () => {
+  localStorage.removeItem("token")
+  window.location.href = "/login.html"
+}
+
+const content = document.getElementById("content")
+
+function loadPage(page) {
+  document.querySelectorAll(".nav-link").forEach(a =>
+    a.classList.toggle("active", a.dataset.page === page)
+  )
+
+  switch (page) {
+    case "home":
+      renderHome(content)
+      break
+    case "vps":
+      renderVPS(content)
+      break
+    case "console":
+      renderConsole(content)
+      break
+
+    case "config-files":
+      renderConfigFiles(content)
+      break
+
+    case "schedules":
+      renderSchedules(content)
+      break
+
+    default:
+      renderHome(content)
+  }
+}
+
+// Sidebar clicks
+document.querySelectorAll(".nav-link").forEach(link => {
+  link.onclick = e => {
+    e.preventDefault()
+    loadPage(link.dataset.page)
+  }
+})
+// ===============================
+// SIDEBAR TOGGLE
+// ===============================
+document.addEventListener("DOMContentLoaded", () => {
+  const sidebar = document.getElementById("sidebar")
+  const btnDesktop = document.getElementById("btnToggleSidebar")
+  const btnMobile = document.getElementById("btnToggleSidebarMobile")
+
+  if (btnDesktop) {
+    btnDesktop.onclick = () => {
+      sidebar.classList.toggle("collapsed")
+    }
+  }
+
+  if (btnMobile) {
+    btnMobile.onclick = () => {
+      sidebar.classList.toggle("open")
+    }
+  }
+
+  // Fecha menu mobile ao clicar em item
+  document.querySelectorAll(".menu-item").forEach(item => {
+    item.onclick = () => {
+      if (window.innerWidth <= 768) {
+        sidebar.classList.remove("open")
+      }
+    }
+  })
+})
+
+// Página inicial
+loadPage("home")
+

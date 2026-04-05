@@ -1,0 +1,195 @@
+import { API } from "../api.js"
+
+let containerRef = null
+
+export async function renderBackup(container) {
+  containerRef = container
+
+  container.innerHTML = `
+    <h3 class="mb-4">💾 Backup</h3>
+
+    <div class="card p-3 mb-4">
+      <p class="text-muted mb-2">
+        Diretório:<br>
+        <code>/humanitz/LinuxGSM-master/serverfiles/TSSGame</code>
+      </p>
+
+      <button id="btnCreateBackup" class="btn btn-primary">
+        💾 Gerar Backup
+      </button>
+
+      <div id="backupStatus" class="small mt-2 text-muted"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Backups Disponíveis</div>
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0">
+          <tbody id="backupTable">
+            <tr>
+              <td class="text-center text-muted p-3">
+                Carregando...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `
+
+  document
+    .getElementById("btnCreateBackup")
+    .addEventListener("click", startBackup)
+
+  // 🔥 CARREGA SEMPRE
+  await loadBackups()
+}
+
+/* =========================
+   CREATE BACKUP
+========================= */
+async function startBackup() {
+  const btn = document.getElementById("btnCreateBackup")
+  const status = document.getElementById("backupStatus")
+
+  if (!confirm("Deseja criar um backup agora?")) return
+
+  btn.disabled = true
+  status.textContent = "⏳ Gerando backup, isso pode levar alguns minutos..."
+
+  try {
+    await API.createBackup()
+
+    status.textContent = "✅ Backup concluído com sucesso"
+    showToast("Backup concluído com sucesso", "success")
+
+    // 🔥 ATUALIZA A LISTA
+    await loadBackups()
+
+  } catch (e) {
+    status.textContent = "❌ Erro ao gerar backup"
+    showToast(e.message || "Erro ao gerar backup", "danger")
+  } finally {
+    btn.disabled = false
+    setTimeout(() => (status.textContent = ""), 4000)
+  }
+}
+
+/* =========================
+   LOAD BACKUPS (PONTO-CHAVE)
+========================= */
+async function loadBackups() {
+  const tbody = document.getElementById("backupTable")
+
+  try {
+    const files = await API.listBackups()
+
+    if (!files || !files.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td class="text-center text-muted p-3">
+            Nenhum backup encontrado
+          </td>
+        </tr>
+      `
+      return
+    }
+
+    tbody.innerHTML = ""
+
+    files.forEach(file => {
+      const tr = document.createElement("tr")
+
+      tr.innerHTML = `
+        <td>${file}</td>
+        <td class="text-end">
+          <div class="d-flex gap-2 justify-content-end">
+            <button class="btn btn-sm btn-outline-light btn-download">⬇</button>
+            <button class="btn btn-sm btn-warning btn-restore">♻</button>
+            <button class="btn btn-sm btn-danger btn-delete">🗑</button>
+          </div>
+        </td>
+      `
+
+      tr.querySelector(".btn-download").onclick = () => downloadBackup(file)
+      tr.querySelector(".btn-restore").onclick = () => restoreBackup(file)
+      tr.querySelector(".btn-delete").onclick = () => deleteBackup(file)
+
+      tbody.appendChild(tr)
+    })
+
+  } catch (e) {
+    console.error("Erro loadBackups:", e)
+    tbody.innerHTML = `
+      <tr>
+        <td class="text-danger text-center p-3">
+          Erro ao carregar backups
+        </td>
+      </tr>
+    `
+  }
+}
+
+/* =========================
+   ACTIONS
+========================= */
+async function downloadBackup(file) {
+  const res = await fetch(`/api/backup/download/${file}`, {
+    headers: {
+      "Authorization": "Bearer " + localStorage.getItem("token")
+    }
+  })
+
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+
+  const a = document.createElement("a")
+  a.href = url
+  a.download = file
+  a.click()
+
+  URL.revokeObjectURL(url)
+}
+
+async function restoreBackup(file) {
+  if (!confirm("Restaurar este backup?\nIsso irá sobrescrever os arquivos atuais.")) return
+  await API.restoreBackup(file)
+  showToast("Restore concluído", "success")
+}
+
+async function deleteBackup(file) {
+  if (!confirm(`Excluir o backup "${file}"?`)) return
+
+  try {
+    await API.deleteBackup(file)
+    showToast("Backup excluído", "success")
+
+    // 🔥 ATUALIZA LISTA
+    await loadBackups()
+
+  } catch {
+    showToast("Erro ao excluir backup", "danger")
+  }
+}
+
+/* =========================
+   TOAST
+========================= */
+function showToast(message, type = "success") {
+  const toast = document.createElement("div")
+  toast.className =
+    `toast align-items-center text-bg-${type} border-0 position-fixed bottom-0 end-0 m-3`
+
+  toast.innerHTML = `
+    <div class="d-flex">
+      <div class="toast-body">${message}</div>
+      <button class="btn-close btn-close-white me-2 m-auto"></button>
+    </div>
+  `
+
+  document.body.appendChild(toast)
+  new bootstrap.Toast(toast, { delay: 4000 }).show()
+
+  setTimeout(() => toast.remove(), 4500)
+}
+

@@ -1,0 +1,85 @@
+[
+  {
+    "id": "8a1d2c78-a988-4c27-9192-1089ae572186",
+    "type": "restart",
+    "cron": "00 12 * * *",
+    "user": "assinante1",
+    "created_at": "2026-01-25T17:59:28.516652"
+  },
+  {
+    "id": "754dcdc3-33c3-4a1f-a584-7c440cd7cf3a",
+    "type": "restart",
+    "cron": "00 00 * * *",
+    "user": "assinante1",
+    "created_at": "2026-01-26T02:59:55.508797"
+  },
+  {
+    "id": "2e739933-8c30-4394-8940-45933c302a7d",
+    "type": "message",
+    "cron": "55 11 * * *",
+    "message": "O servidor ser\u00e1 reiniciado em 5 minutos. Salve seu progresso...",
+    "user": "assinante1",
+    "created_at": "2026-01-26T03:00:56.825455"
+  },
+  {
+    "id": "79ef998a-e2c7-4be6-8366-87223751ec86",
+    "type": "message",
+    "cron": "0 */2 * * *",
+    "message": "Acesse nosso discord para ficar por dentro das novidades: https://discord.gg/YCJWVNm7yG",
+    "user": "assinante1",
+    "created_at": "2026-03-09T18:09:57.968429"
+  },
+  {
+    "id": "833e7621-50a6-4936-9cdb-6aad4df1606b",
+    "type": "restart",
+    "cron": "00 18 * * *",
+    "user": "assinante1",
+    "created_at": "2026-03-10T12:18:10.215421"
+  },
+  {
+    "id": "98d0ce1a-b83f-4802-a213-082b7466491a",
+    "type": "message",
+    "cron": "55 17 * * *",
+    "message": "O servidor ser\u00e1 reiniciado em 5 minutos. Salve seu progresso...",
+    "user": "assinante1",
+    "created_at": "2026-03-10T12:18:27.012936"
+  },
+  {
+    "id": "b522ae2c-db60-414b-b4cb-d5ddff301c62",
+    "type": "message",
+    "cron": "55 07 * * *",
+    "message": "O servidor ser\u00e1 reiniciado em 5 minutos. Salve seu progresso...",
+    "user": "assinante1",
+    "created_at": "2026-03-20T04:31:16.638882"
+  },
+  {
+    "id": "1e36d781-b784-47c6-aeac-712dee8dec6c",
+    "type": "restart",
+    "cron": "00 08 * * *",
+    "user": "assinante1",
+    "created_at": "2026-03-20T04:31:37.880948"
+  },
+  {
+    "id": "a1d02b75-d792-4eb6-9d0b-4fea29be86d2",
+    "type": "message",
+    "cron": "55 23 * * *",
+    "message": "O servidor ser\u00e1 reiniciado em 5 minutos. Salve seu progresso...",
+    "user": "assinante1",
+    "created_at": "2026-03-31T15:08:21.578701"
+  },
+  {
+    "id": "9fe96360-e3b0-475a-b55b-ee372b349bd0",
+    "type": "message",
+    "cron": "55 16 * * 6,0",
+    "message": "O servidor ser\u00e1 reiniciado em 5 minutos. Salve seu progresso...",
+    "user": "assinante1",
+    "created_at": "2026-04-01T04:55:12.979894"
+  },
+  {
+    "id": "903cb309-2efa-48c6-911f-429dd1a10db4",
+    "type": "restart",
+    "cron": "00 17 * * 6,0",
+    "user": "assinante1",
+    "created_at": "2026-04-01T04:55:43.684039"
+  }
+]

@@ -1,0 +1,186 @@
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from auth_core import get_user
+import os
+import subprocess
+import threading
+from datetime import datetime
+
+router = APIRouter(prefix="/api/backup", tags=["Backup"])
+
+SOURCE_DIR = "/humanitz/LinuxGSM-master/serverfiles/TSSGame"
+BACKUP_DIR = "/humanitz/LinuxGSM-master/backup"
+
+os.makedirs(BACKUP_DIR, exist_ok=True)
+
+# =========================
+# GLOBAL STATE
+# =========================
+backup_state = {
+    "running": False,
+    "progress": 0,
+    "error": None,
+    "file": None
+}
+
+# =========================
+# UTILS
+# =========================
+def get_dir_size(path: str) -> int:
+    total = 0
+    for root, _, files in os.walk(path):
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(root, f))
+            except OSError:
+                pass
+    return total
+
+# =========================
+# BACKUP WORKER (THREAD)
+# =========================
+def backup_worker(filename: str):
+    global backup_state
+
+    target = os.path.join(BACKUP_DIR, filename)
+
+    try:
+        total_size = get_dir_size(SOURCE_DIR)
+        if total_size <= 0:
+            raise Exception("Diretório de origem vazio ou inacessível")
+
+        proc = subprocess.Popen(
+            ["tar", "-czf", target, "-C", SOURCE_DIR, "."],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+
+        while proc.poll() is None:
+            if os.path.exists(target):
+                try:
+                    current = os.path.getsize(target)
+                    progress = int((current / total_size) * 100)
+                    backup_state["progress"] = min(progress, 99)
+                except Exception:
+                    pass
+
+        proc.wait()
+
+        if proc.returncode != 0:
+            raise Exception("Falha ao gerar o backup")
+
+        # Finaliza
+        backup_state["progress"] = 100
+        backup_state["file"] = filename
+
+        # 🔑 força sincronização do filesystem
+        os.sync()
+
+    except Exception as e:
+        backup_state["error"] = str(e)
+
+    finally:
+        backup_state["running"] = False
+
+
+# =========================
+# CREATE BACKUP (BLOCKING)
+# =========================
+def run_backup(filename: str):
+    target = os.path.join(BACKUP_DIR, filename)
+
+    subprocess.run(
+        ["tar", "-czf", target, "-C", SOURCE_DIR, "."],
+        check=True
+    )
+
+    return filename
+
+
+@router.post("")
+async def create_backup(user: str = Depends(get_user)):
+    filename = f"backup_{datetime.now().strftime('%Y-%m-%d_%H-%M')}.tar.gz"
+
+    try:
+        created = await run_in_threadpool(run_backup, filename)
+        return {
+            "status": "completed",
+            "file": created
+        }
+
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+# =========================
+# STATUS (POLLING)
+# =========================
+@router.get("/status")
+def get_backup_status(user: str = Depends(get_user)):
+    return backup_state
+
+# =========================
+# LIST BACKUPS
+# =========================
+@router.get("")
+def list_backups(user: str = Depends(get_user)):
+    files = [
+        f for f in os.listdir(BACKUP_DIR)
+        if f.endswith(".tar.gz")
+    ]
+    return sorted(files, reverse=True)
+
+# =========================
+# DOWNLOAD
+# =========================
+@router.get("/download/{filename}")
+def download_backup(filename: str, user=Depends(get_user)):
+    path = os.path.join(BACKUP_DIR, filename)
+
+    if not os.path.exists(path):
+        raise HTTPException(404, "Backup não encontrado")
+
+    return FileResponse(
+        path,
+        media_type="application/gzip",
+        filename=filename
+    )
+
+# =========================
+# RESTORE (BLOCKED IF RUNNING)
+# =========================
+@router.post("/restore/{filename}")
+def restore_backup(filename: str, user: str = Depends(get_user)):
+    if backup_state["running"]:
+        raise HTTPException(409, "Backup em andamento")
+
+    path = os.path.join(BACKUP_DIR, filename)
+    if not os.path.exists(path):
+        raise HTTPException(404, "Backup não encontrado")
+
+    subprocess.run(
+        ["tar", "-xzf", path, "-C", SOURCE_DIR],
+        check=True
+    )
+
+    os.sync()
+    return {"status": "restored"}
+
+# =========================
+# DELETE BACKUP
+# =========================
+@router.delete("/{filename}")
+def delete_backup(filename: str, user: str = Depends(get_user)):
+    if backup_state["running"]:
+        raise HTTPException(409, "Backup em andamento")
+
+    path = os.path.join(BACKUP_DIR, filename)
+
+    if not os.path.exists(path):
+        raise HTTPException(404, "Backup não encontrado")
+
+    try:
+        os.remove(path)
+        os.sync()
+        return {"status": "deleted"}
+    except Exception as e:
+        raise HTTPException(500, str(e))

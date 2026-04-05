@@ -1,0 +1,43 @@
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
+from auth_core import get_user
+import os
+import subprocess
+from datetime import datetime
+
+router = APIRouter(prefix="/api/backup", tags=["Backup"])
+
+SOURCE_DIR = "/humanitz/LinuxGSM-master/serverfiles/TSSGame"
+BACKUP_DIR = "/humanitz/LinuxGSM-master/backup"
+
+os.makedirs(BACKUP_DIR, exist_ok=True)
+
+# =========================
+# CREATE BACKUP (BLOCKING)
+# =========================
+def run_backup(filename: str):
+    target = os.path.join(BACKUP_DIR, filename)
+
+    subprocess.run(
+        ["tar", "-czf", target, "-C", SOURCE_DIR, "."],
+        check=True
+    )
+
+    return filename
+
+
+@router.post("")
+async def create_backup(user: str = Depends(get_user)):
+    filename = f"backup_{datetime.now().strftime('%Y-%m-%d_%H-%M')}.tar.gz"
+
+    try:
+        created = await run_in_threadpool(run_backup, filename)
+        return {
+            "status": "completed",
+            "file": created
+        }
+
+    except Exception as e:
+        raise HTTPException(500, str(e))
+

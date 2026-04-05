@@ -1,0 +1,241 @@
+import { API } from "../api.js"
+
+let schedulesCache = []
+
+export async function renderSchedules(container) {
+  container.innerHTML = `
+    <h3 class="mb-4">⏱ Schedules</h3>
+
+    <!-- CREATE -->
+    <div class="card p-3 mb-4">
+      <h6 class="mb-3">➕ Novo Schedule</h6>
+
+      <div class="row g-2 align-items-end">
+        <div class="col-md-3">
+          <label class="form-label">Tipo</label>
+          <select id="schedType" class="form-select">
+            <option value="restart">Restart do Servidor</option>
+            <option value="message">Mensagem (RCON)</option>
+          </select>
+        </div>
+
+        <div class="col-md-3">
+          <label class="form-label">Cron</label>
+          <input
+            id="schedCron"
+            class="form-control"
+            placeholder="0 */6 * * *"
+          >
+        </div>
+
+        <div class="col-md-4">
+          <label class="form-label">Mensagem</label>
+          <input
+            id="schedMessage"
+            class="form-control"
+            placeholder="Mensagem para jogadores"
+            disabled
+          >
+        </div>
+
+        <div class="col-md-2 d-grid">
+          <button
+            id="btnCreateSchedule"
+            class="btn btn-primary">
+            Criar
+          </button>
+        </div>
+      </div>
+
+      <small class="text-muted d-block mt-2">
+        Cron padrão Linux (exemplo: <code>0 */6 * * *</code>)
+      </small>
+    </div>
+
+    <!-- LIST -->
+    <div class="card">
+      <div class="card-header">
+        Schedules Ativos
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-dark table-hover mb-0">
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Cron</th>
+              <th>Mensagem</th>
+              <th style="width:160px"></th>
+            </tr>
+          </thead>
+          <tbody id="schedulesTable">
+            <tr>
+              <td colspan="4"
+                  class="text-center text-muted p-3">
+                Carregando...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `
+
+  bindCreateForm()
+  await loadSchedules()
+}
+
+/* ===============================
+   CREATE FORM
+================================ */
+
+function bindCreateForm() {
+  const typeSel = document.getElementById("schedType")
+  const msgInput = document.getElementById("schedMessage")
+  const btn = document.getElementById("btnCreateSchedule")
+
+  typeSel.onchange = () => {
+    msgInput.disabled = typeSel.value !== "message"
+    msgInput.value = ""
+  }
+
+  btn.onclick = async () => {
+    const type = typeSel.value
+    const cron = document.getElementById("schedCron").value.trim()
+    const message = msgInput.value.trim()
+
+    if (!cron) {
+      alert("Cron é obrigatório")
+      return
+    }
+
+    try {
+      if (type === "restart") {
+        await API.createRestartSchedule(cron)
+      } else {
+        if (!message) {
+          alert("Mensagem obrigatória")
+          return
+        }
+        await API.createMessageSchedule(cron, message)
+      }
+
+      document.getElementById("schedCron").value = ""
+      msgInput.value = ""
+
+      await loadSchedules()
+
+    } catch (e) {
+      alert("Erro ao criar schedule:\n" + e.message)
+    }
+  }
+}
+
+/* ===============================
+   LOAD LIST
+================================ */
+
+async function loadSchedules() {
+  const tbody = document.getElementById("schedulesTable")
+
+  try {
+    schedulesCache = await API.listSchedules()
+
+    if (!schedulesCache.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="4"
+              class="text-center text-muted p-3">
+            Nenhum schedule configurado
+          </td>
+        </tr>
+      `
+      return
+    }
+
+    tbody.innerHTML = ""
+    schedulesCache.forEach(renderRow)
+
+  } catch (e) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="4"
+            class="text-danger text-center p-3">
+          Erro ao carregar schedules
+        </td>
+      </tr>
+    `
+  }
+}
+
+/* ===============================
+   RENDER ROW
+================================ */
+
+function renderRow(s) {
+  const tbody = document.getElementById("schedulesTable")
+  const tr = document.createElement("tr")
+
+  tr.innerHTML = `
+    <td>
+  	<span class="schedule-badge ${s.type}">
+    	${s.type === "restart" ? "Restart" : "Message"}
+  	</span>
+    </td>
+    <td>${s.cron}</td>
+    <td>${s.message ? s.message : "-"}</td>
+    <td class="text-end">
+      <div class="d-flex gap-2 justify-content-end">
+        <button
+          class="btn btn-sm btn-schedule-edit"
+          data-edit="${s.id}">
+          ✏️ Editar
+        </button>
+
+        <button
+          class="btn btn-sm btn-schedule-delete"
+          data-del="${s.id}">
+          🗑 Excluir
+        </button>
+      </div>
+    </td>
+  `
+
+  tbody.appendChild(tr)
+
+  tr.querySelector(`[data-del="${s.id}"]`).onclick = async () => {
+    if (!confirm("Deseja excluir este schedule?")) return
+    await API.deleteSchedule(s.id)
+    await loadSchedules()
+  }
+
+  tr.querySelector(`[data-edit="${s.id}"]`).onclick = () => {
+    editSchedule(s)
+  }
+}
+
+/* ===============================
+   EDIT (DELETE + CREATE)
+================================ */
+
+async function editSchedule(s) {
+  const newCron = prompt("Novo cron:", s.cron)
+  if (!newCron) return
+
+  let newMsg = s.message
+  if (s.type === "message") {
+    newMsg = prompt("Nova mensagem:", s.message || "")
+    if (!newMsg) return
+  }
+
+  await API.deleteSchedule(s.id)
+
+  if (s.type === "restart") {
+    await API.createRestartSchedule(newCron)
+  } else {
+    await API.createMessageSchedule(newCron, newMsg)
+  }
+
+  await loadSchedules()
+}
+
